@@ -8,11 +8,18 @@ namespace Space
 {
     struct RenderCommand
     {
-        uint64_t sortKey;
         VertexArray* vertexArray;
         Shader* shader;
         //Material* material;
         glm::mat4 transform;
         glm::vec4 color;
+    };
+
+    struct TextRenderCommand
+    {
+        glm::vec4 color;
+        glm::vec2 baselinePos;
+
+        std::string text;
     };
 }

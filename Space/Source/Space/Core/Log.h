@@ -9,17 +9,13 @@
 
 namespace Space
 {
-    class Renderer;
     class UIRenderer;
     class LogRenderer;
 
     class Log
     {
     public:
-        static void Init(std::shared_ptr<UIRenderer> UIrenderer);
-        static void RenderLogger();
-
-        static void OnWindowResize(const glm::vec2& windowSize);
+        static void Init();
 
         static std::deque<Message> GetMessageHistory() { return m_MessageHistory; }
     public:

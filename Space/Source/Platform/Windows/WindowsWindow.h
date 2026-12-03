@@ -30,6 +30,21 @@ namespace Space
         inline unsigned int GetWidth() const override { return m_Data.Width; }
         inline unsigned int GetHeight() const override { return m_Data.Height; }
 
+        inline unsigned int GetMonitorRefreshRate() const override
+        {
+            DEVMODEA lpDevMode;
+            memset(&lpDevMode, 0, sizeof(DEVMODEA));
+            lpDevMode.dmDriverExtra = 0;
+
+            if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &lpDevMode))
+            {
+                SP_CORE_WARN("Unable to retrieve prefered refresh rate for monitor. Using 60 Hz as a default...");
+                return 60;
+            }
+
+            return lpDevMode.dmDisplayFrequency;
+        }
+
         // ==================Window attributes==================
         inline void SetEventCallback(const EventCallbackFn& callback) override { m_Data.EventCallback = callback; }
         void SetVSync(bool enabled) override;
@@ -38,6 +53,7 @@ namespace Space
         inline virtual void* GetNativeWindow() const { return m_Window; }
     protected:
         static glm::vec2 wndMousePos;
+        static glm::vec2 wndMouseScroll;
 
         static bool keyboard[(size_t)Key::COUNT];
         static bool keyboardLast[(size_t)Key::COUNT];

@@ -17,26 +17,10 @@ namespace Space
         TextBox(const glm::vec2& position, const glm::vec2& size, const Color& mainColor, const Color& selectedColor)
             : Widget(position, size, mainColor), m_Rect(Rect(position, size)), m_MainCol(mainColor), m_SelectedCol(selectedColor)
         {
-            m_VA = VertexArray::Create();
-            float vertices[4 * 2] =
-            {
-               -0.5f, -0.5f,
-                0.5f, -0.5f,
-                0.5f,  0.5f,
-               -0.5f,  0.5f
-            };
-            uint32_t indices[6] = { 0, 1, 2, 2, 3, 0 };
-
-            std::shared_ptr<VertexBuffer> VB = VertexBuffer::Create(vertices, sizeof(vertices));
-            VB->SetLayout({
-                { ShaderDataType::Float2, "inPos" }
-            });
-            m_VA->AddVertexBuffer(VB);
-
-            std::shared_ptr<IndexBuffer> IB = IndexBuffer::Create(indices, sizeof(indices) / sizeof(uint32_t));
-            m_VA->SetIndexBuffer(IB);
-
-            m_Shader = Shader::Create(AssetManager::GetAbsolutePath("Shaders/UIFlatColor.glsl"));
+            Init();
+            
+            m_VA = s_QuadVA;
+            m_Shader = s_QuadShader;
         }
 
         void SubmitInput()
@@ -78,8 +62,8 @@ namespace Space
             }
         }
 
-        virtual void EarlyUpdate(std::shared_ptr<UIRenderer> UIrenderer, std::shared_ptr<Renderer> renderer) override;
-        virtual void LateUpdate(std::shared_ptr<UIRenderer> UIrenderer, std::shared_ptr<Renderer> renderer) override;
+        virtual void EarlyUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer) override;
+        virtual void LateUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer) override;
     private:
         Color m_MainCol, m_SelectedCol;
 

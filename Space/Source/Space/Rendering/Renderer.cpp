@@ -1,14 +1,25 @@
 #include "SP_pch.h"
 #include "Space/Rendering/Renderer.h"
 
+#include "Space/Core/Application.h"
+#include "Space/Core/AssetManager.h"
+
+#include "Space/UI/Color.h"
+
 namespace Space
 {
     void Renderer::Init()
     {
+        Window& w = Application::Get().GetWindow();
+        m_ViewportSize = glm::vec2(w.GetWidth(), w.GetHeight());
+
         m_GraphicsAPI = GraphicsAPI::Create();
         m_GraphicsAPI->Init();
 
-        m_DrawQueue.reserve(1000);
+        m_TextRenderer = std::make_shared<TextRenderer>();
+
+        if (!m_TextRenderer->Init(AssetManager::GetAbsolutePath("Fonts/consola.ttf"), 18.0f))
+            m_TextRenderer->Init("C:/Windows/Fonts/Consolas.ttf", 18.0f);
     }
 
     void Renderer::BeginScene(const glm::mat4& viewProjectionMatrix)
@@ -21,13 +32,14 @@ namespace Space
 
         m_ViewProjectionMatrix = viewProjectionMatrix;
         m_DrawQueue.clear();
+        
         m_GraphicsAPI->SetClearColor({0.92f, 0.25f, 0.2f, 1.0f});
         m_GraphicsAPI->Clear();
 
         begunScene = true;
     }
 
-    void Renderer::Submit(const std::shared_ptr<Shader>& shader, const std::shared_ptr<VertexArray>& vertexArray, const glm::mat4& transform, const glm::vec4& color)
+    void Renderer::Submit(const Layer* layer, const std::shared_ptr<Shader>& shader, const std::shared_ptr<VertexArray>& vertexArray, const glm::mat4& transform, const glm::vec4& color)
     {
         if (!begunScene)
         {
@@ -42,13 +54,32 @@ namespace Space
         cmd.transform = transform;
         cmd.color = color;
 
-        uint64_t key = static_cast<uint64_t>(shader->GetID()) << 32;
-        cmd.sortKey = key;
-
-        m_DrawQueue.push_back(cmd);
+        m_DrawQueue[layer].push_back(cmd);
     }
 
-    void Renderer::EndScene()
+    void Renderer::SubmitText(const Layer *layer, const std::string &text, glm::vec2 baselinePos, const glm::vec4 &color)
+    {
+        if (!m_TextRenderer->IsReady())
+        {
+            SP_CORE_ERROR("Textrenderer failed to initiaize.");
+            return;
+        }
+
+        if (!begunScene)
+        {
+            SP_CORE_ERROR("Unable to submit render call before 'BeginScene()' has been called.");
+            return;
+        }
+
+        TextRenderCommand cmd;
+        cmd.text = text;
+        cmd.baselinePos = baselinePos;
+        cmd.color = color;
+
+        m_DrawQueue[layer].push_back(cmd);
+    }
+
+    void Renderer::EndScene(LayerStack& layerStack)
     {
         if (!begunScene)
         {
@@ -56,43 +87,64 @@ namespace Space
             return;
         }
 
-        SortQueue();
+        SortQueue(layerStack);
         Flush();
 
         begunScene = false;
     }
 
-    void Renderer::SortQueue()
+    void Renderer::SortQueue(LayerStack& layerStack)
     {
-        // Group identical Shader IDs together
-        std::sort(m_DrawQueue.begin(), m_DrawQueue.end(),
-                [](const RenderCommand& a, const RenderCommand& b)
-                {
-                    return a.sortKey < b.sortKey;
-                });
+        // Sort the draw queue to have it in the order it should be rendered
+        std::map<const Layer*, std::vector<std::variant<TextRenderCommand, RenderCommand>>> orderedQueue;
+
+        for (Layer* layer : layerStack)
+        {
+            orderedQueue[layer] = m_DrawQueue[layer];
+        }
+
+        m_DrawQueue = orderedQueue;
     }
 
     void Renderer::Flush()
     {
         Shader* lastShader = nullptr;
 
-        for (const auto& cmd : m_DrawQueue)
+        for (const std::pair<const Layer*, std::vector<std::variant<TextRenderCommand, RenderCommand>>>& element : m_DrawQueue)
         {
-            // Only bind the shader if it changed from the previous command
-            if (cmd.shader != lastShader)
+            const std::vector<std::variant<TextRenderCommand, RenderCommand>> renderCalls = element.second;
+
+            for (const auto& cmd : renderCalls)
             {
-                cmd.shader->Bind();
-                cmd.shader->SetMat4("uViewProj", m_ViewProjectionMatrix);
-                lastShader = cmd.shader;
+                if (std::holds_alternative<RenderCommand>(cmd))
+                {
+                    const RenderCommand& render = std::get<RenderCommand>(cmd);
+
+                    // Only bind the shader if it changed from the previous command
+                    if (render.shader != lastShader)
+                    {
+                        render.shader->Bind();
+                        render.shader->SetMat4("uViewProj", m_ViewProjectionMatrix);
+                        lastShader = render.shader;
+                    }
+
+                    //cmd.material->Bind();
+                    render.shader->SetMat4("uTransform", render.transform);
+                    render.shader->SetVec4("uCol", render.color);
+
+                    render.vertexArray->Bind();
+                    m_GraphicsAPI->DrawIndexed(render.vertexArray);
+                }
+                else if (std::holds_alternative<TextRenderCommand>(cmd))
+                {
+                    const TextRenderCommand& text = std::get<TextRenderCommand>(cmd);
+                    m_TextRenderer->Draw(text.text, text.baselinePos, text.color, m_ViewportSize);
+                }
+                else
+                    SP_CORE_ERROR("Invalid command send to render.");
             }
-
-            //cmd.material->Bind();
-            cmd.shader->SetMat4("uTransform", cmd.transform);
-            cmd.shader->SetVec4("uCol", cmd.color);
-
-            cmd.vertexArray->Bind();
-            m_GraphicsAPI->DrawIndexed(cmd.vertexArray);
         }
+
         m_DrawQueue.clear();
     }
 
@@ -101,10 +153,10 @@ namespace Space
         if (width == 0 || height == 0) return;
 
         m_GraphicsAPI->SetViewport(0, 0, width, height);
+        m_ViewportSize = glm::vec2(width, height);
     }
 
     void Renderer::Shutdown()
     {
-
     }
 }

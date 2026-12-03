@@ -1,15 +1,16 @@
 #pragma once
 
 #include "Space/Core/Window.h"
+#include "Space/Core/LayerStack.h"
+
+#include "Space/Layers/GUI/GUILayer.h"
 
 #include "Space/Events/Event.h"
 #include "Space/Events/ApplicationEvent.h"
 
-#include "Space/Rendering/Renderer.h"
-
 namespace Space
 {
-    class UIRenderer;
+    class Renderer;
 
     class Application
     {
@@ -23,16 +24,20 @@ namespace Space
 
         inline static Application& Get() { return *s_Instance; }
         inline Window& GetWindow() { return *m_Window; }
+        inline std::shared_ptr<Renderer> GetRenderer() { return m_Renderer; }
 
         inline void Shutdown() { m_Running = false; }
     private:
         bool OnWindowClose(WindowCloseEvent& e);
         bool OnWindowResize(WindowResizeEvent& e);
     private:
-        std::unique_ptr<Window> m_Window;
-        std::shared_ptr<Renderer> m_Renderer;
-        std::shared_ptr<UIRenderer> m_UIRenderer;
+        std::unique_ptr<Window> m_Window = nullptr;
+        std::shared_ptr<Renderer> m_Renderer = nullptr;
+
         bool m_Running = true;
+
+        LayerStack m_LayerStack;
+        GUILayer* m_GUILayer;
     private:
         static Application* s_Instance;
     };

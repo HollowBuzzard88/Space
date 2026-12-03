@@ -17,6 +17,9 @@ namespace Space
         inline static float GetMouseX() { return s_Instance->GetMouseXImpl(); }
         inline static float GetMouseY() { return s_Instance->GetMouseYImpl(); }
 
+        inline static float GetMouseScrollX() { return s_Instance->GetMouseScrollXImpl(); }
+        inline static float GetMouseScrollY() { return s_Instance->GetMouseScrollYImpl(); }
+
         inline static char GetLastChar() { return s_Instance->GetLastCharImpl(); }
 
     protected:
@@ -28,6 +31,9 @@ namespace Space
         virtual glm::vec2 GetMousePosImpl() = 0;
         virtual float GetMouseXImpl() = 0;
         virtual float GetMouseYImpl() = 0;
+
+        virtual float GetMouseScrollXImpl() = 0;
+        virtual float GetMouseScrollYImpl() = 0;
 
         virtual char GetLastCharImpl() = 0;
     private:

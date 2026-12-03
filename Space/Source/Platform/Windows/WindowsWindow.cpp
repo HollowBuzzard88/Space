@@ -17,6 +17,7 @@
 namespace Space
 {
     glm::vec2 WindowsWindow::wndMousePos(0.0f, 0.0f);
+    glm::vec2 WindowsWindow::wndMouseScroll(0.0f, 0.0f);
 
     bool WindowsWindow::keyboard[(size_t)Key::COUNT];
     bool WindowsWindow::keyboardLast[(size_t)Key::COUNT];
@@ -48,23 +49,6 @@ namespace Space
     WindowsWindow::~WindowsWindow()
     {
         Shutdown();
-    }
-
-    void* loadGLFunction(const char* fnName)
-    {
-        PROC proc = wglGetProcAddress(fnName);
-        if(!proc)
-        {
-            static HMODULE openglDLL = LoadLibraryA("opengl32.dll");
-            proc = GetProcAddress(openglDLL, fnName);
-            if(!proc)
-            {
-                //TODO: Add Error Logging
-                return nullptr;
-            }
-        }
-
-        return (void*)proc;
     }
 
     LRESULT CALLBACK WindowsWindow::WindowsEventCallback(HWND window, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -147,6 +131,26 @@ namespace Space
                     return TRUE;
                 }
                 return FALSE;
+            }
+
+            case WM_MOUSEHWHEEL:
+            {
+                // Horizontal scroll
+                return 0;
+            }
+
+            case WM_MOUSEWHEEL:
+            {
+                short yScroll = HIWORD(wParam);
+                wndMouseScroll.y = yScroll;
+
+                MouseScrolledEvent e(wndMouseScroll.x, wndMouseScroll.y);
+                if (WindowsWindow::m_Data.EventCallback)
+                {
+                    WindowsWindow::m_Data.EventCallback(e);
+                }
+
+                return 0;
             }
 
             case WM_KILLFOCUS:
@@ -318,7 +322,7 @@ namespace Space
 
         if (!RegisterClassA(&wc))
         {
-            //TODO: Add Error Logging
+            SP_CORE_ERROR("Failed while trying to: 'RegisterClassA()'");
             return;
         }
 
@@ -342,7 +346,7 @@ namespace Space
 
             if (m_Window == NULL)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to create window");
                 return;
             }
 
@@ -350,7 +354,7 @@ namespace Space
 
             if (!fakeDC)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to get device context");
                 return;
             }
 
@@ -365,13 +369,13 @@ namespace Space
             int pixelFormat = ChoosePixelFormat(fakeDC, &pfd);
             if (!pixelFormat)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to choose pixel format");
                 return;
             }
 
             if (!SetPixelFormat(fakeDC, pixelFormat, &pfd))
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to set pixel format");
                 return;
             }
 
@@ -379,21 +383,33 @@ namespace Space
             HGLRC fakeRC = wglCreateContext(fakeDC);
             if (!fakeRC)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to create rendering context");
                 return;
             }
 
             if (!wglMakeCurrent(fakeDC, fakeRC))
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to set rendering context");
                 return;
             }
 
             // Load necessary OpenGL Functions
             wglChoosePixelFormatARB =
-                (PFNWGLCHOOSEPIXELFORMATARBPROC)loadGLFunction("wglChoosePixelFormatARB");
+                (PFNWGLCHOOSEPIXELFORMATARBPROC)wglGetProcAddress("wglChoosePixelFormatARB");
             wglCreateContextAttribsARB =
-                (PFNWGLCREATECONTEXTATTRIBSARBPROC)loadGLFunction("wglCreateContextAttribsARB");
+                (PFNWGLCREATECONTEXTATTRIBSARBPROC)wglGetProcAddress("wglCreateContextAttribsARB");
+            
+            if (wglChoosePixelFormatARB == nullptr)
+            {
+                SP_CORE_ERROR("Unable to load wgl function: '{0}'", "wglChoosePixelFormatARB");
+                return;
+            }
+
+            if (wglCreateContextAttribsARB == nullptr)
+            {
+                SP_CORE_ERROR("Unable to load wgl function: '{0}'", "wglCreateContextAttribsARB");
+                return;
+            }
 
             // Clean up unnecessary functions
             wglMakeCurrent(fakeDC, 0);
@@ -424,7 +440,7 @@ namespace Space
 
             if (m_Window == NULL)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to create window");
                 return;
             }
 
@@ -432,7 +448,7 @@ namespace Space
 
             if (!m_DeviceContext)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to get device context");
                 return;
             }
 
@@ -454,7 +470,7 @@ namespace Space
             int pixelFormat = 0;
             if (!wglChoosePixelFormatARB(m_DeviceContext, pixelAttribs, 0/*Float list*/, 1/*Max Formats*/, &pixelFormat, &numPixelFormats ))
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to choose pixel format");
                 return;
             }
 
@@ -463,7 +479,7 @@ namespace Space
 
             if (!SetPixelFormat(m_DeviceContext, pixelFormat, &pfd))
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to set pixel format");
                 return;
             }
 
@@ -479,13 +495,13 @@ namespace Space
             HGLRC rc = wglCreateContextAttribsARB(m_DeviceContext, 0, contextAttribs);
             if (!rc)
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to create rendering context");
                 return;
             }
 
             if (!wglMakeCurrent(m_DeviceContext, rc))
             {
-                //TODO: Add Error Logging
+                SP_CORE_ERROR("Failed to set rendering context");
                 return;
             }
         }
@@ -497,34 +513,6 @@ namespace Space
         m_GLInitialized = true;
     }
 
-    //TODO: Maybe use some of the GLFW procedure to destroying a window:
-    /*
-   *void _glfwDestroyWindowWin32(_GLFWwindow* window)
-   *{
-   *    if (window->monitor)
-   *        releaseMonitor(window);
-
-   *    if (window->context.destroy)
-   *        window->context.destroy(window);
-
-   *    if (_glfw.win32.disabledCursorWindow == window)
-   *        _glfw.win32.disabledCursorWindow = NULL;
-
-   *    if (window->win32.handle)
-   *    {
-   *        RemovePropW(window->win32.handle, L"GLFW");
-   *        DestroyWindow(window->win32.handle);
-   *        window->win32.handle = NULL;
-   *    }
-
-   *    if (window->win32.bigIcon)
-   *        DestroyIcon(window->win32.bigIcon);
-
-   *    if (window->win32.smallIcon)
-   *        DestroyIcon(window->win32.smallIcon);
-   *}
-    */
-
     void WindowsWindow::Shutdown()
     {
         DestroyWindow(m_Window);
@@ -534,6 +522,8 @@ namespace Space
     {
         memcpy(keyboardLast, keyboard, sizeof(keyboard));
         memcpy(mouseLast, mouse, sizeof(mouse));
+
+        wndMouseScroll = glm::vec2(0.0f);
 
         MSG msg;
         while (PeekMessageA(&msg, m_Window, 0, 0, PM_REMOVE))
@@ -581,11 +571,16 @@ namespace Space
 
     void WindowsWindow::SetVSync(bool enabled)
     {
+        PFNWGLSWAPINTERVALEXTPROC wglSwapIntervalExt = (PFNWGLSWAPINTERVALEXTPROC)wglGetProcAddress("wglSwapIntervalEXT");
 
-    }
+        if (wglSwapIntervalExt == nullptr)
+        {
+            SP_CORE_ERROR("Unable to load wgl function: '{0}'", "wglSwapIntervalEXT");
+            return;
+        }
 
-    bool WindowsWindow::IsVSync() const
-    {
-        return false;
+        wglSwapIntervalExt((int)enabled); // 1 = sync to monitor refresh rate, 0 = uncapped
+        m_Data.VSync = enabled;
     }
+    bool WindowsWindow::IsVSync() const { return m_Data.VSync; }
 }

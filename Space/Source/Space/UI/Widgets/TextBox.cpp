@@ -4,13 +4,12 @@
 #include "Space/Core/Application.h"
 
 #include "Space/Rendering/Renderer.h"
-#include "Space/Rendering/UI/UIRenderer.h"
 
 namespace Space
 {
-    void TextBox::EarlyUpdate(std::shared_ptr<UIRenderer> UIrenderer, std::shared_ptr<Renderer> renderer)
+    void TextBox::EarlyUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer)
     {
-        float minWidth = UIrenderer->GetTextRenderer()->MeasureText("Type a message or /command");
+        float minWidth = renderer->GetTextRenderer()->MeasureText("Type a message or /command");
         if (m_Size.x < minWidth) m_Size.x = minWidth + PADDING * 2.0f;
 
         m_Transform = glm::translate(glm::mat4(1.0f), glm::vec3(m_Position + m_Size * 0.5f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(m_Size, 1.0f));
@@ -26,9 +25,9 @@ namespace Space
         HandleTextInput();
     }
 
-    void TextBox::LateUpdate(std::shared_ptr<UIRenderer> UIrenderer, std::shared_ptr<Renderer> renderer)
+    void TextBox::LateUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer)
     {
-        auto text = UIrenderer->GetTextRenderer();
+        auto text = renderer->GetTextRenderer();
         auto& win = Application::Get().GetWindow();
         glm::vec2 windowSize = glm::vec2((float)win.GetWidth(), (float)win.GetHeight());
 
@@ -39,24 +38,23 @@ namespace Space
         
         if (m_Text.empty() && !m_Selected)
         {
-            UIrenderer->GetTextRenderer()->
-                Draw("Type a message or /command", glm::vec2(textLeft, baseLine), Color::UI_DARK_TEXT_DIM, windowSize);
+            renderer->SubmitText(layer, "Type a message or /command", glm::vec2(textLeft, baseLine), Color::UI_DARK_TEXT_DIM);
             return;
         }
 
         std::string visible = m_Text;
-        while (!visible.empty() && UIrenderer->GetTextRenderer()->MeasureText(visible) > maxTextWidth)
+        while (!visible.empty() && text->MeasureText(visible) > maxTextWidth)
             visible.erase(0, 1);
 
-        UIrenderer->GetTextRenderer()->Draw(visible, glm::vec2(textLeft, baseLine), Color::UI_DARK_TEXT, windowSize);
+        renderer->SubmitText(layer, visible, glm::vec2(textLeft, baseLine), Color::UI_DARK_TEXT);
 
         if (m_Selected)
         {
-            float textWidth = UIrenderer->GetTextRenderer()->MeasureText(visible);
-            glm::vec2 caretSize = glm::vec2(caretWidth, UIrenderer->GetTextRenderer()->GetLineHeight() * 0.8f);
+            float textWidth = text->MeasureText(visible);
+            glm::vec2 caretSize = glm::vec2(caretWidth, text->GetLineHeight() * 0.8f);
             glm::vec2 caretPos = glm::vec2(textLeft + textWidth + 1.0f, baseLine - caretSize.y * 0.25f);
 
-            UIrenderer->DrawQuad(caretPos, caretSize, Color::UI_DARK_TEXT);
+            renderer->Submit(layer, s_QuadShader, s_QuadVA, QuadTransform(caretPos, caretSize), Color::UI_DARK_TEXT);
         }
     }
 }

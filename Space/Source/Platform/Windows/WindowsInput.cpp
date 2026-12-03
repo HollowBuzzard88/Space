@@ -296,6 +296,10 @@ namespace Space
 
     float WindowsInput::GetMouseXImpl() { return WindowsWindow::wndMousePos.x; }
     float WindowsInput::GetMouseYImpl() { return WindowsWindow::wndMousePos.y; }
+
+    float WindowsInput::GetMouseScrollXImpl() { return WindowsWindow::wndMouseScroll.x; }
+    float WindowsInput::GetMouseScrollYImpl() { return WindowsWindow::wndMouseScroll.y; }
+
     char WindowsInput::GetLastCharImpl()
     {
         std::queue<char>& queue = WindowsWindow::keyboardCharQueue;

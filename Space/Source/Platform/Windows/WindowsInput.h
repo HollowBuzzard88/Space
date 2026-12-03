@@ -18,6 +18,9 @@ namespace Space
         virtual float GetMouseXImpl() override;
         virtual float GetMouseYImpl() override;
 
+        virtual float GetMouseScrollXImpl() override;
+        virtual float GetMouseScrollYImpl() override;
+
         virtual char GetLastCharImpl() override;
     };
 }

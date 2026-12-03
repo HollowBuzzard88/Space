@@ -1,9 +1,9 @@
 #include "SP_pch.h"
 #include "Space/Core/Application.h"
 
-#include "Space/Rendering/UI/UIRenderer.h"
-
 #include "Space/Commands/CommandHandler.h"
+
+#include "Space/Rendering/Renderer.h"
 
 // Include Entrypoint so that C++ recognizes it
 #include "Entrypoint.h"
@@ -21,7 +21,9 @@ namespace Space
         m_Window->SetEventCallback(SP_BIND_EVENT_FN(Application::OnEvent));
 
         m_Renderer = std::make_shared<Renderer>();
-        m_UIRenderer = UIRenderer::Create();
+
+        m_GUILayer = new GUILayer();
+        m_LayerStack.PushOverlay(m_GUILayer);
     }
 
     Application::~Application()
@@ -40,28 +42,28 @@ namespace Space
     void Application::Run()
     {
         CommandHandler::Init();
-        m_Renderer->Init();
-        m_UIRenderer->Init(m_Renderer);
 
-        Log::Init(m_UIRenderer);
+        // Initialize Rendering
+        m_Renderer->Init();
+
+        // Enable VSync so that the GPU doesn't execute shaders unnecessarily
+        m_Window->SetVSync(true);
 
         while (m_Running)
         {
             glm::mat4 projection = glm::ortho(0.0f, (float)m_Window->GetWidth(), 0.0f, (float)m_Window->GetHeight(), -1.0f, 1.0f);
             glm::mat4 view = glm::mat4(1.0f);
             m_Renderer->BeginScene(projection * view);
-            m_UIRenderer->BeginFrame(projection);
 
-            Log::RenderLogger();
+			for (Layer* layer : m_LayerStack)
+				layer->OnUpdate();
 
-            m_Renderer->EndScene();
-            m_UIRenderer->EndFrame();
+            m_Renderer->EndScene(m_LayerStack);
 
             m_Window->OnUpdate();
         }
 
         m_Renderer->Shutdown();
-        m_UIRenderer->Shutdown();
     }
 
     bool Application::OnWindowClose(WindowCloseEvent& e)
@@ -73,7 +75,6 @@ namespace Space
     bool Application::OnWindowResize(WindowResizeEvent &e)
     {
         m_Renderer->OnWindowResize(e.GetWidth(), e.GetHeight());
-        Log::OnWindowResize(glm::vec2(e.GetWidth(), e.GetHeight()));
         return false;
     }
 }
