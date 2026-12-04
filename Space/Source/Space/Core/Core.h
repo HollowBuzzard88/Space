@@ -1,35 +1,23 @@
 #pragma once
 
-/* #ifdef SP_PLATFORM_WINDOWS
-#elifdef SP_PLATFORM_MAC
-    #error No iOS implementation yet!
-#elifdef SP_PLATFORM_LINUX
-    #error No Linux implementation yet!
-#endif
- */
-
 // =======================Debug Break=======================
-#ifdef _WIN32
-    #define DEBUG_BREAK() __debugbreak()
+#ifdef SP_DEBUG
+	#if defined(SP_PLATFORM_WINDOWS)
+		#define SP_DEBUGBREAK() __debugbreak()
+	#elif defined(SP_PLATFORM_LINUX)
+		#include <signal.h>
+		#define SP_DEBUGBREAK() raise(SIGTRAP)
+	#else
+		#error "Platform doesn't support debugbreak yet!"
+	#endif
+	#define SP_ENABLE_ASSERTS
 #else
-    #ifdef __linux__
-        #define DEBUG_BREAK() __builtin_debugtrap()
-    #else
-        #ifdef __APPLE__
-            #define DEBUG_BREAK() __builtin_trap()
-        #endif
-    #endif
+	#define SP_DEBUGBREAK()
 #endif
 
-// =======================Assertiuons=======================
-/* #ifdef SP_ENABLE_ASSERTS
-    #define SP_ASSERT(x, ...) { if(!(x)) { SP_ERROR("Assertion Fialed: {0}", __VA_ARGS__); DEBUG_BREAK();}}
-    #define SP_CORE_ASSERT(x, ...) { if(!(x)) { SP_CORE_ERROR("Assertion Fialed: {0}", __VA_ARGS__); DEBUG_BREAK();}}
-#else
-    #define SP_ASSERT(x, ...)
-    #define SP_CORE_ASSERT(x, ...)
-#endif
- */
+#define SP_EXPAND_MACRO(x) x
+#define SP_STRINGIFY_MACRO(x) #x
+
 // =========================Storage=========================
 #define BIT(x) 1 << (x)
 #define KB(x) ((unsigned long long)1024 * x)
