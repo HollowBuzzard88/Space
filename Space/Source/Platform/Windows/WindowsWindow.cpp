@@ -141,8 +141,10 @@ namespace Space
 
             case WM_MOUSEWHEEL:
             {
-                short yScroll = HIWORD(wParam);
-                wndMouseScroll.y = yScroll;
+                int zDelta = GET_WHEEL_DELTA_WPARAM(wParam);
+                int notches = zDelta / WHEEL_DELTA;
+
+                wndMouseScroll.y = notches;
 
                 MouseScrolledEvent e(wndMouseScroll.x, wndMouseScroll.y);
                 if (WindowsWindow::m_Data.EventCallback)
