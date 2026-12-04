@@ -21,13 +21,13 @@ namespace Space
         explicit Widget(const glm::vec2& position, const glm::vec2& size, const Color color)
             : m_Position(position), m_Size(size), m_Color(color)
         {
-            m_Transform = glm::translate(glm::mat4(1.0f), glm::vec3(m_Position + m_Size * 0.5f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(m_Size, 1.0f));
+            UpdateTransform();
         }
 
         virtual ~Widget() = default;
 
-        void SetPosition(const glm::vec2& p) { m_Position = p; }
-        void SetSize(const glm::vec2& s) { m_Size = s; }
+        void SetPosition(const glm::vec2& p) { m_Position = p; UpdateTransform(); }
+        void SetSize(const glm::vec2& s) { m_Size = s; UpdateTransform(); }
         void SetColor(const Color& c) { m_Color = c; }
 
         // Called before the widget is rendered
@@ -78,6 +78,11 @@ namespace Space
         { 
             return glm::translate(glm::mat4(1.0f), glm::vec3(position + size * 0.5f, 0.0f)) *
                 glm::scale(glm::mat4(1.0f), glm::vec3(size, 1.0f));
+        }
+
+        void UpdateTransform()
+        {
+            m_Transform = glm::translate(glm::mat4(1.0f), glm::vec3(m_Position + m_Size * 0.5f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(m_Size, 1.0f));
         }
     protected:
         glm::vec2 m_Position, m_Size;

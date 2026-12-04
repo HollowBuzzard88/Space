@@ -17,7 +17,6 @@ namespace Space
 
         virtual void EarlyUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer) override
         {
-            m_Transform = glm::translate(glm::mat4(1.0f), glm::vec3(m_Position + m_Size * 0.5f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(m_Size, 1.0f));
         }
 
         virtual void LateUpdate(const Layer* layer, std::shared_ptr<Renderer> renderer) override

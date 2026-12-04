@@ -36,7 +36,7 @@ namespace Space
             }
             else
             {
-                CL_INFO("Chat: {0}", m_Text);
+                CL_TRACE("Chat: {0}", m_Text);
             }
             m_Text.clear();
         }

@@ -12,9 +12,7 @@ namespace Space
         float minWidth = renderer->GetTextRenderer()->MeasureText("Type a message or /command");
         if (m_Size.x < minWidth) m_Size.x = minWidth + PADDING * 2.0f;
 
-        m_Transform = glm::translate(glm::mat4(1.0f), glm::vec3(m_Position + m_Size * 0.5f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(m_Size, 1.0f));
         m_Rect = Rect(m_Position, m_Size);
-
         m_Hovered = m_Rect.IsInside(Input::GetMousePos());
         Application::Get().GetWindow().SetWindowCursor(m_Hovered ? Cursor::Text : Cursor::Arrow);
 
@@ -35,7 +33,7 @@ namespace Space
         float textLeft = m_Position.x + PADDING;         // Add padding for the caret
         float maxTextWidth = m_Size.x - 2.0f * PADDING - caretWidth * 2.0f;
         float baseLine = m_Position.y + m_Size.y * 0.5f - (text->GetAscent() + text->GetDescent()) * 0.5f;
-        
+
         if (m_Text.empty() && !m_Selected)
         {
             renderer->SubmitText(layer, "Type a message or /command", glm::vec2(textLeft, baseLine), Color::UI_DARK_TEXT_DIM);
