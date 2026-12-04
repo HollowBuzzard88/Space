@@ -26,6 +26,8 @@ namespace Space
     {
         if (type == "vertex") return GL_VERTEX_SHADER;
         if (type == "fragment" || type == "pixel") return GL_FRAGMENT_SHADER;
+        if (type == "compute") return GL_COMPUTE_SHADER;
+        if (type == "geometry") return GL_GEOMETRY_SHADER;
 
         SP_CORE_ERROR("Unknown ShaderType", type);
         return 0;
@@ -48,7 +50,7 @@ namespace Space
         }
         else
         {
-            //TODO: Throw error
+            SP_CORE_ERROR("Failed while trying to read file: '{0}'", filepath);
         }
         return result;
     }
@@ -78,46 +80,29 @@ namespace Space
         return shaderSources;
     }
 
-    void OpenGLShader::Compile(std::unordered_map<GLenum, std::string> shaderSources)
+    bool CheckShaderCompile(GLuint shader)
     {
-        GLuint program = glCreateProgram();
-
-        std::vector<GLuint> shaderIDs;
-        shaderIDs.reserve(shaderSources.size());
-
-        uint8_t i = 0;
-        for (const auto& [type, source] : shaderSources)
+        GLint isCompiled = 0;
+        glGetShaderiv(shader, GL_COMPILE_STATUS, &isCompiled);
+        if (isCompiled == GL_FALSE)
         {
-            GLuint shader = glCreateShader(type);
+            GLint maxLength = 0;
+            glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &maxLength);
 
-            const GLchar* sourceCStr = source.c_str();
-            glShaderSource(shader, 1, &sourceCStr, nullptr);
-            glCompileShader(shader);
+            std::vector<GLchar> infoLog(maxLength);
+            glGetShaderInfoLog(shader, maxLength, &maxLength, &infoLog[0]);
 
-            GLint isCompiled = 0;
-            glGetShaderiv(shader, GL_COMPILE_STATUS, &isCompiled);
-            if (isCompiled == GL_FALSE)
-            {
-                GLint maxLength = 0;
-                glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &maxLength);
+            glDeleteShader(shader);
 
-                std::vector<GLchar> infoLog(maxLength);
-                glGetShaderInfoLog(program, maxLength, &maxLength, &infoLog[0]);
-
-                glDeleteShader(shader);
-                
-                SP_CORE_ERROR("{0}", infoLog.data());
-                break;
-            }
-
-            glAttachShader(program, shader);
-            shaderIDs.push_back(shader);
-
-            i++;
+            SP_CORE_ERROR("{0}", infoLog.data());
+            return false;
         }
 
-        glLinkProgram(program);
+        return true;
+    }
 
+    bool CheckProgramLink(GLuint program)
+    {
         GLint isLinked = 0;
         glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
         if (isLinked == GL_FALSE)
@@ -129,10 +114,41 @@ namespace Space
             glGetProgramInfoLog(program, maxLength, &maxLength, &infoLog[0]);
 
             glDeleteProgram(program);
-            for (auto id : shaderIDs)
-                glDeleteShader(id);
                 
             SP_CORE_ERROR("{0}", infoLog.data());
+            return false;
+        }
+
+        return true;
+    }
+
+    void OpenGLShader::Compile(std::unordered_map<GLenum, std::string> shaderSources)
+    {
+        GLuint program = glCreateProgram();
+
+        std::vector<GLuint> shaderIDs;
+        shaderIDs.reserve(shaderSources.size());
+
+        for (const auto& [type, source] : shaderSources)
+        {
+            GLuint shader = glCreateShader(type);
+
+            const GLchar* sourceCStr = source.c_str();
+            glShaderSource(shader, 1, &sourceCStr, nullptr);
+            glCompileShader(shader);
+
+            CheckShaderCompile(shader);
+
+            glAttachShader(program, shader);
+            shaderIDs.push_back(shader);
+        }
+
+        glLinkProgram(program);
+        
+        if (!CheckProgramLink(program))
+        {
+            for (auto id : shaderIDs)
+                glDeleteShader(id);
             return;
         }
 
@@ -149,25 +165,6 @@ namespace Space
     {
         GLuint program = glCreateProgram();
 
-        auto CheckShaderCompile = [](GLuint shader)
-        {
-            GLint isCompiled = 0;
-            glGetShaderiv(shader, GL_COMPILE_STATUS, &isCompiled);
-            if (isCompiled == GL_FALSE)
-            {
-                GLint maxLength = 0;
-                glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &maxLength);
-
-                std::vector<GLchar> infoLog(maxLength);
-                glGetShaderInfoLog(shader, maxLength, &maxLength, &infoLog[0]);
-
-                glDeleteShader(shader);
-
-                SP_CORE_ERROR("{0}", infoLog.data());
-                return;
-            }
-        };
-
         GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
         glShaderSource(vertex, 1, &vertexSrc, NULL);
         glCompileShader(vertex);
@@ -182,21 +179,10 @@ namespace Space
 
         glLinkProgram(program);
 
-        GLint isLinked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
-        if (isLinked == GL_FALSE)
+        if (!CheckProgramLink(program))
         {
-            GLint maxLength = 0;
-            glGetProgramiv(program, GL_INFO_LOG_LENGTH, &maxLength);
-
-            std::vector<GLchar> infoLog(maxLength);
-            glGetProgramInfoLog(program, maxLength, &maxLength, &infoLog[0]);
-
-            glDeleteProgram(program);
             glDeleteShader(vertex);
             glDeleteShader(fragment);
-
-            SP_CORE_ERROR("{0}", infoLog.data());
             return;
         }
 
@@ -204,6 +190,31 @@ namespace Space
         glDetachShader(program, fragment);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
+
+        m_ShaderID = program;
+    }
+
+    void OpenGLShader::CompileCompute(const char *source)
+    {
+        GLuint program = glCreateProgram();
+
+        GLuint compute = glCreateShader(GL_COMPUTE_SHADER);
+        glShaderSource(compute, 1, &source, NULL);
+        glCompileShader(compute);
+
+        CheckShaderCompile(compute);
+
+        glAttachShader(program, compute);
+        glLinkProgram(program);
+
+        if (!CheckProgramLink(program))
+        {
+            glDeleteShader(compute);
+            return;
+        }
+
+        glDetachShader(program, compute);
+        glDeleteShader(compute);
 
         m_ShaderID = program;
     }
@@ -219,7 +230,22 @@ namespace Space
 
         std::string source = ReadFile(filepath);
         auto shaderSources = PreProcess(source);
-        Compile(shaderSources);
+
+        if (shaderSources.contains(GL_COMPUTE_SHADER))
+        {
+            // Only one shader: compute shader
+            if (shaderSources.size() == 1)
+            {
+                CompileCompute(shaderSources[GL_COMPUTE_SHADER].c_str());
+            }
+            // Shader sources also have other shaders
+            else
+            {
+                SP_CORE_ERROR("Cannot link a compute shader together with other shaders");
+            }
+        }
+        else
+            Compile(shaderSources);
     }
 
     OpenGLShader::OpenGLShader(const std::string& name, const std::string& vertexSrc, const std::string& fragmentSrc)
@@ -237,11 +263,13 @@ namespace Space
         auto it = m_UniformLocationCache.find(name);
         if (it != m_UniformLocationCache.end()) // uniform was already recorded in the cache
             return it->second;
-        
+
         GLint location = glGetUniformLocation(m_ShaderID, name.c_str());
         if (location == -1)
+        {
             SP_CORE_ERROR("Shader '{0}': uniform '{1}' not found (misspelled, or omptimized out)", m_Name, name);
-        
+        }
+
         m_UniformLocationCache[name] = location;
         return location;
     }

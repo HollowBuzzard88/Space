@@ -3,10 +3,9 @@
 
 #include "Space/Core/Application.h"
 #include "Space/Core/Core.h"
+#include "Space/Core/Time.h"
 
 #include "Space/Rendering/Renderer.h"
-
-#include <glad/glad.h>
 
 namespace Space
 {
@@ -76,7 +75,6 @@ namespace Space
             SP_CORE_ERROR("Renderer was unable to initalize.");
             return;
         }
-        Log::Init();
 
         m_MainPanel = std::make_unique<Panel>(glm::vec2(0), glm::vec2(1), Color::UI_DARK_MAIN);
         m_InnerPanel = std::make_unique<Panel>(glm::vec2(0), glm::vec2(1), Color::UI_DARK_SECONDARY);
@@ -92,8 +90,6 @@ namespace Space
     {
         Widget* widgets[] = { m_MainPanel.get(), m_InnerPanel.get(), m_TextBox.get() };
 
-        DrawMessages(Log::GetMessageHistory(), m_Layout);
-
         for (Widget* widget : widgets)
         {
             widget->EarlyUpdate(this, m_Renderer);
@@ -102,53 +98,59 @@ namespace Space
 
             widget->LateUpdate(this, m_Renderer);
         }
+
+        DrawMessages(Log::GetMessageHistory(), m_Layout);
+
+        glm::vec2 fpsPos = glm::vec2(15.0f, Application::Get().GetWindow().GetHeight() - m_Renderer->GetTextRenderer()->GetLineHeight());
+        m_Renderer->SubmitText(this, "FPS: " + std::to_string(Time::GetFPS()), fpsPos, Color::UI_DARK_TEXT_INFO);
     }
 
     void GUILayer::DrawMessages(const std::deque<Message>& messageHistory, const LogLayout* layout)
     {
         if (layout->areaTop <= layout->areaBottom || layout->areaWidth <= 0.0f)
             return;
-
-        // Clip everything to the message area, so partially visible lines don't leak out
-        glEnable(GL_SCISSOR_TEST);
-        glScissor((GLint)layout->areaLeft, (GLint)layout->areaBottom, (GLint)layout->areaWidth, (GLint)(layout->areaTop - layout->areaBottom));
-
-        const float lineHeight = m_Renderer->GetTextRenderer()->GetLineHeight();
-        float lineBottom = layout->areaBottom;      // bottom edge of the line currently being placed
+        
+        auto text = m_Renderer->GetTextRenderer();
+        const float lineHeight = text->GetLineHeight();
+        const float descent = text->GetDescent();
+        const float visibleHeight = layout->areaTop - layout->areaBottom;
 
         Rect messageArea(layout->innerPos + PADDING, layout->innerSize - PADDING);
+
+        float scrollY = Input::GetMouseScrollY();
+        if (scrollY != 0 && messageArea.IsInside(Input::GetMousePos()))
+            m_LogYOffset = std::max(0.0f, m_LogYOffset + scrollY * lineHeight);
+
+        // Clip everything to the message area, so messages don't go out of the message area
+        glm::ivec4 messageMask = glm::ivec4(layout->areaLeft, layout->areaBottom, layout->areaWidth, layout->areaTop - layout->areaBottom);
+
+        float lineBottom = layout->areaBottom;      // bottom edge of the line currently being placed
 
         // Newest message at the bottom, older ones stack upwards
         for (int i = messageHistory.size() - 1; i >= 0 && lineBottom < layout->areaTop; i--)
         {
-            std::vector<std::string> lines = m_Renderer->GetTextRenderer()->WrapText(FormatMessage(messageHistory[i]), layout->areaWidth);
+            std::vector<std::string> lines = text->WrapText(FormatMessage(messageHistory[i]), layout->areaWidth);
+
+            Color textColor = Color::UI_DARK_TEXT;
+            switch (messageHistory[i].Type)
+            {
+                case MessageType::INFO:  { textColor = Color::UI_DARK_TEXT_INFO; break; }
+                case MessageType::WARN:  { textColor = Color::UI_DARK_TEXT_WARN; break; }
+                case MessageType::ERROR: { textColor = Color::UI_DARK_TEXT_ERROR; break; }
+            }
 
             for (int j = (int)lines.size() - 1; j >= 0 && lineBottom < layout->areaTop; j--)
             {
-                Color textColor = Color::UI_DARK_TEXT;
-                switch (messageHistory[i].Type)
-                {
-                    case MessageType::INFO:  { textColor = Color::UI_DARK_TEXT_INFO; break; }
-                    case MessageType::WARN:  { textColor = Color::UI_DARK_TEXT_WARN; break; }
-                    case MessageType::ERROR: { textColor = Color::UI_DARK_TEXT_ERROR; break; }
-                }
-
-                float scrollY = Input::GetMouseScrollY();
-
-                if (messageArea.IsInside(Input::GetMousePos()) && scrollY != 0)
-                {
-                    float add = scrollY > 0 ? 1 : -1;
-                    m_LogYOffset += add;
-                }
-
-                float baseLine = lineBottom - m_Renderer->GetTextRenderer()->GetDescent();
-                m_Renderer->SubmitText(this, lines[j], glm::vec2(layout->areaLeft, baseLine - m_LogYOffset), textColor);
-
+                float y = lineBottom - m_LogYOffset;
                 lineBottom += lineHeight;
+
+                if (y >= layout->areaTop) return;                       // above the area: all older lines are too
+                if (y + lineHeight <= layout->areaBottom) continue;     // scrolled below the area
+
+                float baseLine = lineBottom - text->GetDescent();
+                m_Renderer->SubmitText(this, lines[j], glm::vec2(layout->areaLeft, y - descent), textColor, messageMask);
             }
         }
-
-        glDisable(GL_SCISSOR_TEST);
     }
 
     void GUILayer::OnEvent(Event& e)

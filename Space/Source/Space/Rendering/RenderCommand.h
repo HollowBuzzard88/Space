@@ -19,7 +19,8 @@ namespace Space
     {
         glm::vec4 color;
         glm::vec2 baselinePos;
-
         std::string text;
+
+        glm::ivec4 scissor{0};
     };
 }

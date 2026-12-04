@@ -27,6 +27,46 @@ namespace Space
 
             Application::Get().Shutdown();
         });
+
+        CommandRegistry::Register(CommandID::Vsync, [](const std::string* args)
+        {
+            if (args != nullptr)
+            {
+                if (args->empty())
+                {
+                    SP_CORE_ERROR("Command: 'Vsync' needs one argument: '[true|false] enabled'");
+                    return;
+                }
+                else
+                {
+                    std::string arguments = *args;
+                    arguments.erase(
+                        std::remove_if(arguments.begin(), arguments.end(), [](unsigned char c) { return std::isspace(c); }),
+                        arguments.end()
+                    );
+
+
+                    bool enabled;
+                    if (arguments == "0" || arguments == "false")
+                        enabled = false;
+                    else if (arguments == "1" || arguments == "true")
+                        enabled = true;
+                    else
+                    {
+                        SP_CORE_ERROR("Command: 'Vsync' needs one argument: '[true|false] enabled'");
+                        return;
+                    }
+
+                    const char* msg = enabled ? "Enabled" : "Disabled";
+                    SP_CORE_TRACE("{0} Vsync", msg);
+
+                    Application::Get().GetWindow().SetVSync(enabled);
+                    return;
+                }
+            }
+
+            SP_CORE_ERROR("Command: 'Vsync' needs one argument: '[true|false] enabled'");
+        });
     }
 
     void CommandHandler::Execute(const std::string typedText)

@@ -1,2 +1,3 @@
 // Format: COMMAND(EnumName, "console_string", "Description")
 COMMAND(Kill, "kill", "Ends the process")
+COMMAND(Vsync, "vsync", "Set's VSync to either on or off")

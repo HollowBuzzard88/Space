@@ -101,7 +101,7 @@ namespace Space
         glBindTexture(GL_TEXTURE_2D, (GLuint)prevTexture);
  
         // -------------------- Shader program -------------------- //
-        m_Shader = Shader::Create(AssetManager::GetAbsolutePath("Shaders/textured.glsl"));
+        m_Shader = Shader::Create(AssetManager::GetAbsolutePath("Shaders/Text.glsl"));
 
         GLint previousProgram = 0;
         glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);

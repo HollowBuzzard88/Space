@@ -38,6 +38,7 @@ namespace Space
 
         void Compile(std::unordered_map<GLenum, std::string> shaderSources);
         void Compile(const char* vertexSrc, const char* fragmentSrc);
+        void CompileCompute(const char* source);
     private:
         uint32_t m_ShaderID = 0;
         std::string m_Name;

@@ -16,8 +16,15 @@ namespace Space
         virtual void SetClearColor(const glm::vec4& color) override;
         virtual void Clear() override;
 
+        virtual void SetMask(float left, float bottom, float width, float height) override;
+        virtual void DisableMask() override;
+
+        virtual bool IsMasking() const override { return m_IsMasking; }
+
         virtual void DrawIndexed(VertexArray* vertexArray) override;
     private:
         glm::vec4 m_ClearColor;
+
+        bool m_IsMasking = false;
     };
 }

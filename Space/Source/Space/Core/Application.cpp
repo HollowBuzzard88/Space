@@ -1,5 +1,6 @@
 #include "SP_pch.h"
 #include "Space/Core/Application.h"
+#include "Space/Core/Time.h"
 
 #include "Space/Commands/CommandHandler.h"
 
@@ -23,6 +24,9 @@ namespace Space
         m_Renderer = std::make_shared<Renderer>();
 
         m_GUILayer = new GUILayer();
+        m_VoxelLayer = new VoxelLayer();
+
+        m_LayerStack.PushLayer(m_VoxelLayer);
         m_LayerStack.PushOverlay(m_GUILayer);
     }
 
@@ -61,6 +65,8 @@ namespace Space
             m_Renderer->EndScene(m_LayerStack);
 
             m_Window->OnUpdate();
+
+            Time::Update();
         }
 
         m_Renderer->Shutdown();

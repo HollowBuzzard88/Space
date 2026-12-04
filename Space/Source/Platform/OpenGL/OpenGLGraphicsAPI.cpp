@@ -27,4 +27,13 @@ namespace Space
         uint32_t count = vertexArray->GetIndexBuffer()->GetCount();
         glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, nullptr);
     }
+
+    void OpenGLGraphicsAPI::SetMask(float left, float bottom, float width, float height)
+    {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(left, bottom, width, height);
+
+        m_IsMasking = true;
+    }
+    void OpenGLGraphicsAPI::DisableMask() { glDisable(GL_SCISSOR_TEST); m_IsMasking = false; }
 }

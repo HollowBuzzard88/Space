@@ -57,7 +57,7 @@ namespace Space
         m_DrawQueue[layer].push_back(cmd);
     }
 
-    void Renderer::SubmitText(const Layer *layer, const std::string &text, glm::vec2 baselinePos, const glm::vec4 &color)
+    void Renderer::SubmitText(const Layer *layer, const std::string &text, glm::vec2 baselinePos, const glm::vec4 &color, glm::ivec4 mask)
     {
         if (!m_TextRenderer->IsReady())
         {
@@ -75,6 +75,7 @@ namespace Space
         cmd.text = text;
         cmd.baselinePos = baselinePos;
         cmd.color = color;
+        cmd.scissor = mask;
 
         m_DrawQueue[layer].push_back(cmd);
     }
@@ -138,7 +139,15 @@ namespace Space
                 else if (std::holds_alternative<TextRenderCommand>(cmd))
                 {
                     const TextRenderCommand& text = std::get<TextRenderCommand>(cmd);
+
+                    if (text.scissor.z > 0)
+                    {
+                        m_GraphicsAPI->SetMask(text.scissor.x, text.scissor.y, text.scissor.z, text.scissor.w);
+                    }
+
                     m_TextRenderer->Draw(text.text, text.baselinePos, text.color, m_ViewportSize);
+
+                    m_GraphicsAPI->DisableMask();
                 }
                 else
                     SP_CORE_ERROR("Invalid command send to render.");

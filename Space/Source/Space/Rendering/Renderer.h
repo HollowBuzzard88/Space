@@ -32,7 +32,7 @@ namespace Space
 
         void Submit(const Layer* layer, const std::shared_ptr<Shader>& shader, const std::shared_ptr<VertexArray>& vertexArray,
                     const glm::mat4& transform, const glm::vec4& color);
-        void SubmitText(const Layer* layer, const std::string& text, glm::vec2 baselinePos, const glm::vec4& color);
+        void SubmitText(const Layer* layer, const std::string& text, glm::vec2 baselinePos, const glm::vec4& color, glm::ivec4 mask = glm::ivec4(0.0f));
 
         void EndScene(LayerStack& layerStack);
 

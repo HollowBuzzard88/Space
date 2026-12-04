@@ -4,6 +4,7 @@
 #include "Space/Core/LayerStack.h"
 
 #include "Space/Layers/GUI/GUILayer.h"
+#include "Space/Layers/Voxel/VoxelLayer.h"
 
 #include "Space/Events/Event.h"
 #include "Space/Events/ApplicationEvent.h"
@@ -38,6 +39,7 @@ namespace Space
 
         LayerStack m_LayerStack;
         GUILayer* m_GUILayer;
+        VoxelLayer* m_VoxelLayer;
     private:
         static Application* s_Instance;
     };
