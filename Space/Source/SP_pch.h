@@ -14,3 +14,4 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Space/Core/Log.h"
+#include "Space/Core/Assert.h"
