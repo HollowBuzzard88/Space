@@ -18,7 +18,7 @@ outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
 IncludeDir = {}
 IncludeDir["Glad"] = "Space/vendor/Glad/include"
 IncludeDir["glm"] = "Space/vendor/glm"
-IncludeDir["stb"] = "Space/vendor/stb/include"
+IncludeDir["stb"] = "Space/vendor/stb"
 
 include "Space/vendor/Glad"
 
@@ -36,7 +36,10 @@ project "Space"
     files
     {
         "%{prj.name}/Source/**.h",
-        "%{prj.name}/Source/**.cpp"
+        "%{prj.name}/Source/**.cpp",
+
+		"%{IncludeDir.stb}/**.h",
+		"%{IncludeDir.stb}/**.cpp"
     }
 
     includedirs
@@ -81,12 +84,26 @@ project "Space"
         runtime "Debug"
         symbols "On"
 
+        defines
+        {
+            "SP_ENABLE_ASSERTS",
+            "SP_DEBUG"
+        }
+
     filter "configurations:Release"
         staticruntime "off"
         runtime "Release"
         optimize "On"
 
+        defines
+        {
+            "SP_ENABLE_ASSERTS",
+            "SP_RELEASE"
+        }
+
     filter "configurations:Dist"
         staticruntime "off"
         runtime "Release"
         optimize "On"
+
+        defines "SP_DIST"
